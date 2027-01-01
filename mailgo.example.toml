@@ -1,0 +1,47 @@
+# Example configuration for mailgo. Every value below is the default, so you
+# only need the lines that you want to change.
+#
+# mailgo reads this file from:
+#   Linux:    ~/.config/mailgo/config.toml
+#   Windows:  %AppData%\mailgo\config.toml
+# Use --config or MAILGO_CONFIG for another place.
+#
+# Environment variables (MAILGO_SMTP_ADDR) override this file, and flags
+# (--smtp-addr) override both.
+
+# Listen addresses. 127.0.0.1 accepts connections from this computer only.
+http_addr = "127.0.0.1:8080"
+smtp_addr = "127.0.0.1:1025"
+imap_addr = "127.0.0.1:1143"
+
+# Directory for the database. The default is the directory of this file.
+# data_dir = "/path/to/mailgo"
+
+# Domain for new mailboxes when you enter only a name such as "orders".
+domain = "test.local"
+
+# Applications must sign in with an app password before they send email.
+smtp_auth = true
+
+# Mail for addresses without a mailbox: "capture" keeps it in the catch-all
+# store for admins, "reject" refuses it.
+unknown_recipients = "capture"
+
+# Largest accepted message.
+max_message_size = "25MB"
+
+# A certificate turns on STARTTLS for SMTP and IMAP. Set both or none.
+# tls_cert = "/path/to/cert.pem"
+# tls_key = "/path/to/key.pem"
+
+# Allow passwords without TLS when a listener is not on a loopback address.
+allow_insecure_auth = false
+
+# debug, info, warn or error
+log_level = "info"
+
+# What the web UI shows as connection settings. Change these when applications
+# reach mailgo under another name or port, for example through a container.
+public_host = "localhost"
+public_smtp_port = 1025
+public_imap_port = 1143
