@@ -13,7 +13,7 @@ import (
 )
 
 func testConfig(t *testing.T) *config.Config {
-	return &config.Config{HTTPAddr: "127.0.0.1:0", SMTPAddr: "127.0.0.1:0", DataDir: t.TempDir()}
+	return &config.Config{HTTPAddr: "127.0.0.1:0", SMTPAddr: "127.0.0.1:0", IMAPAddr: "127.0.0.1:0", DataDir: t.TempDir()}
 }
 
 func TestRunServesAndStops(t *testing.T) {

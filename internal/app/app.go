@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/itzemoji/mailgo/internal/config"
+	"github.com/itzemoji/mailgo/internal/imapd"
 	"github.com/itzemoji/mailgo/internal/service"
 	"github.com/itzemoji/mailgo/internal/smtpd"
 	"github.com/itzemoji/mailgo/internal/store"
@@ -23,7 +24,7 @@ import (
 const shutdownTimeout = 5 * time.Second
 
 // Addrs holds the addresses that the listeners really use.
-type Addrs struct{ HTTP, SMTP string }
+type Addrs struct{ HTTP, SMTP, IMAP string }
 
 // Run serves until ctx is canceled. It calls ready once all listeners accept
 // connections.
@@ -54,6 +55,15 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 	if err != nil {
 		return errors.Join(err, httpListener.Close())
 	}
+	imapListener, err := listen(log, "IMAP server", "imap_addr", cfg.IMAPAddr)
+	if err != nil {
+		return errors.Join(err, httpListener.Close(), smtpListener.Close())
+	}
+	imapServer := imapd.New(context.WithoutCancel(ctx), svc, log, imapd.Options{
+		MaxMessageSize: cfg.MaxMessageSize,
+		InsecureAuth:   cfg.AllowInsecureAuth || config.IsLoopback(cfg.IMAPAddr),
+		TLS:            tlsConfig,
+	})
 	smtpServer := smtpd.New(context.WithoutCancel(ctx), svc, log, smtpd.Options{
 		Domain:         cfg.Domain,
 		MaxMessageSize: cfg.MaxMessageSize,
@@ -70,7 +80,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 
 	httpServer.RegisterOnShutdown(ui.Stop)
 
-	failed := make(chan error, 2)
+	failed := make(chan error, 3)
 	go func() {
 		if err := httpServer.Serve(httpListener); !errors.Is(err, http.ErrServerClosed) {
 			failed <- fmt.Errorf("web UI: %w", err)
@@ -81,8 +91,13 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 			failed <- fmt.Errorf("SMTP server: %w", err)
 		}
 	}()
-	addrs := Addrs{HTTP: httpListener.Addr().String(), SMTP: smtpListener.Addr().String()}
-	log.Info("mailgo is ready", "web", "http://"+addrs.HTTP, "smtp", addrs.SMTP, "data_dir", cfg.DataDir)
+	go func() {
+		if err := imapServer.Serve(imapListener); err != nil {
+			failed <- fmt.Errorf("IMAP server: %w", err)
+		}
+	}()
+	addrs := Addrs{HTTP: httpListener.Addr().String(), SMTP: smtpListener.Addr().String(), IMAP: imapListener.Addr().String()}
+	log.Info("mailgo is ready", "web", "http://"+addrs.HTTP, "smtp", addrs.SMTP, "imap", addrs.IMAP, "data_dir", cfg.DataDir)
 	if ready != nil {
 		ready(addrs)
 	}
@@ -97,6 +112,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 	if stopErr := httpServer.Shutdown(stopCtx); stopErr != nil {
 		err = errors.Join(err, httpServer.Close())
 	}
+	err = errors.Join(err, imapServer.Close())
 	// Give running deliveries a moment to finish. Clients that stay connected
 	// without sending anything are cut off when the process ends.
 	smtpCtx, cancelSMTP := context.WithTimeout(stopCtx, time.Second)

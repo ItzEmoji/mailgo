@@ -45,34 +45,48 @@ func (s *Store) MailboxIDByAddress(ctx context.Context, address string) (id int6
 // them if something fails.
 func (s *Store) Deliver(ctx context.Context, m NewMessage, deliveries []Delivery) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		var blobID int64
-		if err := tx.QueryRowContext(ctx, `INSERT INTO blobs (raw) VALUES (?) RETURNING id`, m.Raw).Scan(&blobID); err != nil {
+		blobID, err := insertBlob(ctx, tx, m.Raw)
+		if err != nil {
 			return err
 		}
 		for _, d := range deliveries {
-			recipients, err := json.Marshal(d.Recipients)
-			if err != nil {
-				return err
-			}
-			var folderID, uid int64
-			err = tx.QueryRowContext(ctx, `
-				UPDATE folders SET uid_next = uid_next + 1 WHERE mailbox_id = ? AND name = ?
-				RETURNING id, uid_next - 1`, d.MailboxID, Inbox).Scan(&folderID, &uid)
+			var folderID int64
+			err := tx.QueryRowContext(ctx, `SELECT id FROM folders WHERE mailbox_id = ? AND name = ?`, d.MailboxID, Inbox).Scan(&folderID)
 			if err != nil {
 				return translate(err)
 			}
-			_, err = tx.ExecContext(ctx, `
-				INSERT INTO messages (folder_id, uid, blob_id, size, received_at, envelope_from, envelope_to,
-				                      sender, recipients, subject, has_attachments)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				folderID, uid, blobID, len(m.Raw), m.ReceivedAt.Unix(), m.EnvelopeFrom, string(recipients),
-				m.Sender, m.Recipients, m.Subject, m.HasAttachments)
+			uid, err := nextUID(ctx, tx, folderID)
 			if err != nil {
+				return err
+			}
+			if err := insertMessage(ctx, tx, folderID, uid, blobID, m, d.Recipients, nil); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+func insertBlob(ctx context.Context, tx *sql.Tx, raw []byte) (id int64, err error) {
+	err = tx.QueryRowContext(ctx, `INSERT INTO blobs (raw) VALUES (?) RETURNING id`, raw).Scan(&id)
+	return id, err
+}
+
+func insertMessage(ctx context.Context, tx *sql.Tx, folderID int64, uid uint32, blobID int64, m NewMessage, envelopeTo, flags []string) error {
+	if envelopeTo == nil {
+		envelopeTo = []string{}
+	}
+	recipients, err := json.Marshal(envelopeTo)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO messages (folder_id, uid, blob_id, size, received_at, envelope_from, envelope_to,
+		                      sender, recipients, subject, has_attachments, flags)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		folderID, uid, blobID, len(m.Raw), m.ReceivedAt.Unix(), m.EnvelopeFrom, string(recipients),
+		m.Sender, m.Recipients, m.Subject, m.HasAttachments, encodeFlags(flags))
+	return err
 }
 
 // MessageInfo describes a message without its content.

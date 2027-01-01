@@ -47,17 +47,22 @@ func (s *Service) Deliver(ctx context.Context, from string, recipients []string,
 	if len(deliveries) == 0 {
 		return errors.New("a message needs at least one recipient")
 	}
-	parsed := message.Parse(raw)
-	err := s.store.Deliver(ctx, store.NewMessage{
-		Raw: raw, ReceivedAt: time.Now(), EnvelopeFrom: from,
-		Sender: parsed.From, Recipients: parsed.To, Subject: parsed.Subject,
-		HasAttachments: len(parsed.Attachments) > 0,
-	}, deliveries)
-	if err != nil {
+	m := newMessage(raw, time.Now())
+	m.EnvelopeFrom = from
+	if err := s.store.Deliver(ctx, m, deliveries); err != nil {
 		return err
 	}
 	for _, d := range deliveries {
 		s.publish(d.MailboxID)
 	}
 	return nil
+}
+
+func newMessage(raw []byte, receivedAt time.Time) store.NewMessage {
+	parsed := message.Parse(raw)
+	return store.NewMessage{
+		Raw: raw, ReceivedAt: receivedAt,
+		Sender: parsed.From, Recipients: parsed.To, Subject: parsed.Subject,
+		HasAttachments: len(parsed.Attachments) > 0,
+	}
 }
