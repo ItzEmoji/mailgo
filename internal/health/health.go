@@ -19,13 +19,15 @@ type Service struct {
 	Addr string
 	// Greeting is what the server sends first. It is empty for HTTP.
 	Greeting string
+	// Farewell asks the server to close the connection.
+	Farewell string
 }
 
 // Services lists the listeners on the given addresses.
 func Services(smtpAddr, imapAddr, httpAddr string) []Service {
 	return []Service{
-		{Name: "SMTP", Addr: smtpAddr, Greeting: "220 "},
-		{Name: "IMAP", Addr: imapAddr, Greeting: "* OK"},
+		{Name: "SMTP", Addr: smtpAddr, Greeting: "220 ", Farewell: "QUIT\r\n"},
+		{Name: "IMAP", Addr: imapAddr, Greeting: "* OK", Farewell: "a LOGOUT\r\n"},
 		{Name: "Web UI", Addr: httpAddr},
 	}
 }
@@ -71,7 +73,12 @@ func (s Service) check(ctx context.Context) error {
 	if string(got) != s.Greeting {
 		return fmt.Errorf("unexpected greeting %q", got)
 	}
-	return nil
+	// Without this, the server logs a broken connection after each check.
+	if _, err := io.WriteString(conn, s.Farewell); err != nil {
+		return err
+	}
+	_, err = io.Copy(io.Discard, conn)
+	return err
 }
 
 func checkHTTP(ctx context.Context, addr string) error {

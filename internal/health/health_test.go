@@ -21,6 +21,7 @@ func greeter(t *testing.T, greeting string) string {
 				return
 			}
 			_, _ = conn.Write([]byte(greeting))
+			_, _ = conn.Read(make([]byte, 64))
 			_ = conn.Close()
 		}
 	}()
