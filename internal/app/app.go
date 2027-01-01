@@ -13,10 +13,12 @@ import (
 	"time"
 
 	"github.com/itzemoji/mailgo/internal/config"
+	"github.com/itzemoji/mailgo/internal/health"
 	"github.com/itzemoji/mailgo/internal/imapd"
 	"github.com/itzemoji/mailgo/internal/service"
 	"github.com/itzemoji/mailgo/internal/smtpd"
 	"github.com/itzemoji/mailgo/internal/store"
+	"github.com/itzemoji/mailgo/internal/version"
 	"github.com/itzemoji/mailgo/internal/web"
 )
 
@@ -43,10 +45,6 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 		log.Warn("allow_insecure_auth is on: app passwords can cross the network without encryption")
 	}
 	svc := service.New(st, cfg.Domain, cfg.UnknownRecipients == config.Reject)
-	ui, err := web.New(svc, log)
-	if err != nil {
-		return fmt.Errorf("prepare web UI: %w", err)
-	}
 	httpListener, err := listen(log, "web UI", "http_addr", cfg.HTTPAddr)
 	if err != nil {
 		return err
@@ -58,6 +56,15 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 	imapListener, err := listen(log, "IMAP server", "imap_addr", cfg.IMAPAddr)
 	if err != nil {
 		return errors.Join(err, httpListener.Close(), smtpListener.Close())
+	}
+	addrs := Addrs{HTTP: httpListener.Addr().String(), SMTP: smtpListener.Addr().String(), IMAP: imapListener.Addr().String()}
+	ui, err := web.New(svc, web.Info{
+		Version:   version.String(),
+		DataDir:   cfg.DataDir,
+		Listeners: health.Services(addrs.SMTP, addrs.IMAP, addrs.HTTP),
+	}, log)
+	if err != nil {
+		return errors.Join(fmt.Errorf("prepare web UI: %w", err), httpListener.Close(), smtpListener.Close(), imapListener.Close())
 	}
 	imapServer := imapd.New(context.WithoutCancel(ctx), svc, log, imapd.Options{
 		MaxMessageSize: cfg.MaxMessageSize,
@@ -96,7 +103,6 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 			failed <- fmt.Errorf("IMAP server: %w", err)
 		}
 	}()
-	addrs := Addrs{HTTP: httpListener.Addr().String(), SMTP: smtpListener.Addr().String(), IMAP: imapListener.Addr().String()}
 	log.Info("mailgo is ready", "web", "http://"+addrs.HTTP, "smtp", addrs.SMTP, "imap", addrs.IMAP, "data_dir", cfg.DataDir)
 	if ready != nil {
 		ready(addrs)

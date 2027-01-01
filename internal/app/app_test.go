@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/itzemoji/mailgo/internal/config"
+	"github.com/itzemoji/mailgo/internal/health"
 )
 
 func testConfig(t *testing.T) *config.Config {
@@ -36,6 +37,11 @@ func TestRunServesAndStops(t *testing.T) {
 	_ = res.Body.Close()
 	if res.StatusCode != http.StatusNoContent {
 		t.Errorf("status = %d, want 204", res.StatusCode)
+	}
+	for _, err := range health.Check(ctx, health.Services(addrs.SMTP, addrs.IMAP, addrs.HTTP)) {
+		if err != nil {
+			t.Errorf("health check: %v", err)
+		}
 	}
 	cancel()
 	select {

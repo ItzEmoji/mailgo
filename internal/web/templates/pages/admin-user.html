@@ -1,0 +1,19 @@
+{{define "content"}}{{template "admin-nav" "users"}}{{with .Data}}{{$url := printf "/admin/users/%d" .Target.ID}}
+<form method="post" action="{{$url}}" class="stack">
+  <label>User name <input name="name" value="{{.Target.Name}}" required maxlength="64" autocomplete="off"></label>
+  <label>Role <select name="role"><option value="user"{{if eq .Target.Role "user"}} selected{{end}}>user</option><option value="admin"{{if eq .Target.Role "admin"}} selected{{end}}>admin</option></select></label>
+  <label class="check"><input type="checkbox" name="disabled" value="1"{{if .Target.Disabled}} checked{{end}} aria-describedby="disabled-hint"> Disabled</label>
+  <p id="disabled-hint" class="hint">A disabled user is signed out and cannot sign in. Their app passwords stop working. Their mail is kept.</p>
+  <button>Save</button>
+</form>
+<h2>Reset account password</h2>
+<form method="post" action="{{$url}}/password" class="stack">
+  <label>New password <input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+  <button>Reset password</button>
+</form>
+<h2>Delete user</h2>
+<details><summary>Delete {{.Target.Name}}{{if .IsSelf}} (your own account){{end}}</summary>
+  <p>This also deletes the {{.Mailboxes}} mailboxes of this user with all messages and app passwords. You cannot undo it. To keep the mail, disable the user instead.</p>
+  <form method="post" action="{{$url}}/delete"><button class="danger">Delete user, mailboxes and messages</button></form>
+</details>
+{{end}}{{end}}

@@ -1,0 +1,15 @@
+{{define "content"}}{{template "admin-nav" "users"}}{{with .Data}}
+<div class="scroll"><table>
+  <thead><tr><th>Name</th><th>Role</th><th>State</th><th>Created</th></tr></thead>
+  <tbody>{{range .Users}}<tr><td><a href="/admin/users/{{.ID}}">{{.Name}}</a></td><td>{{.Role}}</td>
+    <td>{{if .Disabled}}Disabled{{else}}Active{{end}}</td><td>{{.CreatedAt.Format "2006-01-02"}}</td></tr>{{end}}</tbody>
+</table></div>
+<h2>New user</h2>
+<form method="post" action="/admin/users" class="stack">
+  <label>User name <input name="name" value="{{.Name}}" required maxlength="64" autocomplete="off"></label>
+  <label>Password <input name="password" type="password" required minlength="8" autocomplete="new-password" aria-describedby="hint"></label>
+  <p id="hint" class="hint">Tell it to the user. They can change it on their account page.</p>
+  <label>Role <select name="role"><option value="user">user</option><option value="admin">admin</option></select></label>
+  <button>Create user</button>
+</form>
+{{end}}{{end}}

@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/itzemoji/mailgo/internal/health"
 	"github.com/itzemoji/mailgo/internal/service"
 	"github.com/itzemoji/mailgo/internal/store"
 )
@@ -27,9 +28,17 @@ const (
 		"connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 )
 
+// Info describes the running program.
+type Info struct {
+	Version   string
+	DataDir   string
+	Listeners []health.Service
+}
+
 // Server is the HTTP handler of the web UI.
 type Server struct {
 	service *service.Service
+	info    Info
 	log     *slog.Logger
 	pages   map[string]*template.Template
 	signIns *limiter
@@ -38,7 +47,7 @@ type Server struct {
 }
 
 // New creates the web UI.
-func New(svc *service.Service, log *slog.Logger) (*Server, error) {
+func New(svc *service.Service, info Info, log *slog.Logger) (*Server, error) {
 	pages, err := parsePages()
 	if err != nil {
 		return nil, err
@@ -47,7 +56,7 @@ func New(svc *service.Service, log *slog.Logger) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{service: svc, log: log, pages: pages, signIns: newLimiter(), stopped: make(chan struct{})}
+	s := &Server{service: svc, info: info, log: log, pages: pages, signIns: newLimiter(), stopped: make(chan struct{})}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
@@ -75,6 +84,16 @@ func New(svc *service.Service, log *slog.Logger) (*Server, error) {
 	mux.Handle("POST /mailboxes/{id}/delete", s.signedIn(s.deleteMailbox))
 	mux.Handle("POST /mailboxes/{id}/app-passwords", s.signedIn(s.createAppPassword))
 	mux.Handle("POST /mailboxes/{id}/app-passwords/{password}/revoke", s.signedIn(s.revokeAppPassword))
+	mux.Handle("GET /admin", s.admin(s.showStatus))
+	mux.Handle("GET /admin/users", s.admin(s.showUsers))
+	mux.Handle("POST /admin/users", s.admin(s.createUser))
+	mux.Handle("GET /admin/users/{id}", s.admin(s.showUser))
+	mux.Handle("POST /admin/users/{id}", s.admin(s.updateUser))
+	mux.Handle("POST /admin/users/{id}/password", s.admin(s.resetPassword))
+	mux.Handle("POST /admin/users/{id}/delete", s.admin(s.deleteUser))
+	mux.Handle("GET /admin/mailboxes", s.admin(s.showAllMailboxes))
+	mux.Handle("POST /admin/mailboxes", s.admin(s.createMailboxFor))
+	mux.Handle("POST /admin/mailboxes/{id}/delete", s.admin(s.deleteAnyMailbox))
 	mux.Handle("/", s.signedIn(func(http.ResponseWriter, *http.Request, *store.User) error { return store.ErrNotFound }))
 
 	// CrossOriginProtection rejects state-changing requests from other sites.
@@ -95,7 +114,7 @@ func parsePages() (map[string]*template.Template, error) {
 	}
 	pages := map[string]*template.Template{}
 	for _, name := range names {
-		page, err := template.ParseFS(assets, "templates/layout.html", name)
+		page, err := template.New("").Funcs(template.FuncMap{"size": formatSize}).ParseFS(assets, "templates/layout.html", name)
 		if err != nil {
 			return nil, err
 		}

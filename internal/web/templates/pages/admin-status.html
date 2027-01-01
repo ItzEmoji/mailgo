@@ -1,0 +1,12 @@
+{{define "content"}}{{template "admin-nav" "status"}}{{with .Data}}
+<h2>Listeners</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Service</th><th>Address</th><th>State</th></tr></thead>
+  <tbody>{{range .Listeners}}<tr><td>{{.Name}}</td><td><code>{{.Addr}}</code></td>
+    <td>{{if .Err}}<span class="danger-text">Not answering: {{.Err}}</span>{{else}}Running{{end}}</td></tr>{{end}}</tbody>
+</table></div>
+<h2>Catch-all store</h2>
+<p>Mail for addresses without a mailbox: {{.CatchAll.Messages}} messages, {{size .CatchAll.Size}}. <a href="/mailboxes/{{.CatchAll.ID}}">View or empty it</a></p>
+<h2>Program</h2>
+<dl class="fields"><dt>Version</dt><dd>{{.Info.Version}}</dd><dt>Data directory</dt><dd><code>{{.Info.DataDir}}</code></dd></dl>
+{{end}}{{end}}
