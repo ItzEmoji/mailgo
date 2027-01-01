@@ -2,7 +2,10 @@
 // -ldflags.
 package version
 
-import "fmt"
+import (
+	"fmt"
+	"runtime/debug"
+)
 
 // These values are replaced at build time.
 var (
@@ -10,6 +13,13 @@ var (
 	Commit  = "unknown"
 	Date    = "unknown"
 )
+
+// init finds the version of a program that was built with "go install".
+func init() {
+	if info, ok := debug.ReadBuildInfo(); ok && Version == "dev" && Commit == "unknown" && info.Main.Version != "" && info.Main.Version != "(devel)" {
+		Version = info.Main.Version
+	}
+}
 
 // String returns the build information in one line.
 func String() string {
