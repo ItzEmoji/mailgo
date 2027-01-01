@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -58,9 +59,13 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 		return errors.Join(err, httpListener.Close(), smtpListener.Close())
 	}
 	addrs := Addrs{HTTP: httpListener.Addr().String(), SMTP: smtpListener.Addr().String(), IMAP: imapListener.Addr().String()}
+	dataDir, err := filepath.Abs(cfg.DataDir)
+	if err != nil {
+		dataDir = cfg.DataDir
+	}
 	ui, err := web.New(svc, web.Info{
 		Version:   version.String(),
-		DataDir:   cfg.DataDir,
+		DataDir:   dataDir,
 		Listeners: health.Services(addrs.SMTP, addrs.IMAP, addrs.HTTP),
 	}, log)
 	if err != nil {
@@ -103,7 +108,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 			failed <- fmt.Errorf("IMAP server: %w", err)
 		}
 	}()
-	log.Info("mailgo is ready", "web", "http://"+addrs.HTTP, "smtp", addrs.SMTP, "imap", addrs.IMAP, "data_dir", cfg.DataDir)
+	log.Info("mailgo is ready", "web", "http://"+addrs.HTTP, "smtp", addrs.SMTP, "imap", addrs.IMAP, "data_dir", dataDir)
 	if ready != nil {
 		ready(addrs)
 	}

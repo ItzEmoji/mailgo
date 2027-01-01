@@ -42,7 +42,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; overflow
 table { width: 100%; border-collapse: collapse; background: var(--surface); }
 th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-size: 13px; font-weight: 550; }
-.num { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 legend { font-weight: 550; padding: 0 0 4px; }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
