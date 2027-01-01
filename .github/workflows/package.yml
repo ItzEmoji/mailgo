@@ -73,7 +73,7 @@ jobs:
         run: |
           mkdir unpacked
           case "$NAME" in
-            *windows*) unzip -q "dist/$NAME.zip" -d unpacked ;;
+            *windows*) pwsh -NoProfile -Command "Expand-Archive dist/$NAME.zip unpacked" ;;
             *) tar --zstd -xf "dist/$NAME.tar.zst" -C unpacked ;;
           esac
           ls -l "unpacked/$NAME"
