@@ -13,6 +13,8 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
+	_ "time/tzdata" // the container has no time zone database
 
 	"github.com/itzemoji/mailgo/internal/app"
 	"github.com/itzemoji/mailgo/internal/config"
@@ -37,11 +39,23 @@ Run "mailgo serve --help" to list all settings.
 `
 
 func main() {
+	setTimeZone(os.Getenv("TZ"))
 	// SIGTERM stops containers. Ctrl+C arrives as os.Interrupt on all platforms.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	code := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
+}
+
+// setTimeZone applies TZ. Go reads TZ by itself, but not on Windows, and in a
+// container possibly before the embedded time zone database is ready.
+func setTimeZone(name string) {
+	if name == "" {
+		return
+	}
+	if location, err := time.LoadLocation(name); err == nil {
+		time.Local = location
+	}
 }
 
 func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
