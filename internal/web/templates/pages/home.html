@@ -1,1 +1,17 @@
-{{define "content"}}<p>You are signed in as {{.User.Name}}.</p>{{end}}
+{{define "content"}}{{with .Data}}
+{{if .Mailboxes}}<div class="scroll"><table>
+  <thead><tr><th>Address</th><th>Name</th><th class="num">Unread</th><th class="num">Messages</th><th><span class="sr">Actions</span></th></tr></thead>
+  <tbody>{{range .Mailboxes}}<tr>
+    <td>{{.Address}}</td><td>{{.DisplayName}}</td><td class="num">{{.Unread}}</td><td class="num">{{.Messages}}</td>
+    <td><a href="/mailboxes/{{.ID}}/settings" aria-label="Settings for {{.Address}}">Settings</a></td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{else}}<p>You have no mailbox yet. A mailbox is an email address that stores the test emails sent to it. Create one below, then generate a password for your application.</p>{{end}}
+<h2>New mailbox</h2>
+<form method="post" action="/mailboxes" class="stack">
+  <label>Address <input name="address" value="{{.Address}}" required maxlength="254" autocapitalize="none" spellcheck="false" aria-describedby="address-hint"></label>
+  <p id="address-hint" class="hint">For example "orders". The default domain is added when you leave it out.</p>
+  <label>Display name (optional) <input name="display_name" value="{{.DisplayName}}" maxlength="64"></label>
+  <button>Create mailbox</button>
+</form>
+{{end}}{{end}}

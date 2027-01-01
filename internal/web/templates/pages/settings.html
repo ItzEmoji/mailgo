@@ -1,0 +1,40 @@
+{{define "content"}}{{with .Data}}{{$id := .Mailbox.ID}}
+<p><a href="/">All mailboxes</a></p>
+{{with .NewPassword}}<section class="message notice" role="status">
+  <p><strong>Your new app password</strong></p>
+  <p class="secret"><code id="new-password">{{.}}</code> <button type="button" data-copy="new-password">Copy</button></p>
+  <p>Copy it now. mailgo shows it only once.</p>
+</section>{{end}}
+<h2>App passwords</h2>
+<p>Your application or mail client signs in with <code>{{.Mailbox.Address}}</code> and an app password. Your account password does not work there.</p>
+{{if .Passwords}}<div class="scroll"><table>
+  <thead><tr><th>Label</th><th>Scope</th><th>Created</th><th>Last used</th><th><span class="sr">Actions</span></th></tr></thead>
+  <tbody>{{range .Passwords}}<tr>
+    <td>{{.Label}}</td>
+    <td>{{if and .AllowSMTP .AllowIMAP}}SMTP and IMAP{{else if .AllowSMTP}}SMTP{{else}}IMAP{{end}}</td>
+    <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+    <td>{{if .LastUsed.IsZero}}Never{{else}}{{.LastUsed.Format "2006-01-02 15:04"}}{{end}}</td>
+    <td><form method="post" action="/mailboxes/{{$id}}/app-passwords/{{.ID}}/revoke"><button class="link danger" aria-label="Revoke {{.Label}}">Revoke</button></form></td>
+  </tr>{{end}}</tbody>
+</table></div>{{else}}<p class="muted">No app passwords yet.</p>{{end}}
+<h3>New app password</h3>
+<form method="post" action="/mailboxes/{{$id}}/app-passwords" class="stack">
+  <label>Label <input name="label" required maxlength="64" placeholder="My application"></label>
+  <fieldset><legend>Use for</legend>
+    <label class="check"><input type="checkbox" name="smtp" value="1" checked> SMTP (send)</label>
+    <label class="check"><input type="checkbox" name="imap" value="1" checked> IMAP (read)</label>
+  </fieldset>
+  <button>Generate app password</button>
+</form>
+<h2>Display name</h2>
+<form method="post" action="/mailboxes/{{$id}}/rename" class="stack">
+  <label>Display name <input name="display_name" value="{{.Mailbox.DisplayName}}" maxlength="64"></label>
+  <button>Save name</button>
+</form>
+<h2>Delete mailbox</h2>
+<details>
+  <summary>Delete {{.Mailbox.Address}}</summary>
+  <p>This deletes the mailbox, its {{.Mailbox.Messages}} messages and all its app passwords. You cannot undo it.</p>
+  <form method="post" action="/mailboxes/{{$id}}/delete"><button class="danger">Delete mailbox and messages</button></form>
+</details>
+{{end}}{{end}}
