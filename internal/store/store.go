@@ -39,7 +39,7 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	}
 	s := &Store{db: db}
 	if err := s.migrate(ctx); err != nil {
-		return nil, errors.Join(fmt.Errorf("prepare database in %s: %w", dir, err), db.Close())
+		return nil, errors.Join(fmt.Errorf("prepare the database in %s, check that mailgo may write to this directory: %w", dir, err), db.Close())
 	}
 	return s, nil
 }
@@ -60,7 +60,9 @@ func dataSourceName(path string) (string, error) {
 		slashed = "/" + slashed // a Windows drive: file:///C:/...
 	}
 	query := url.Values{
-		"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)"},
+		"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "journal_mode(WAL)", "synchronous(NORMAL)",
+			// The container has no writable directory for temporary files.
+			"temp_store(MEMORY)"},
 		"_txlock": {"immediate"},
 	}
 	u := url.URL{Scheme: "file", Path: slashed, RawQuery: query.Encode()}
