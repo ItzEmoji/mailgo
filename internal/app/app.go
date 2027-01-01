@@ -67,20 +67,23 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 		Version:   version.String(),
 		DataDir:   dataDir,
 		Listeners: health.Services(addrs.SMTP, addrs.IMAP, addrs.HTTP),
+		SMTP:      endpoint(cfg, cfg.PublicSMTPPort, addrs.SMTP),
+		IMAP:      endpoint(cfg, cfg.PublicIMAPPort, addrs.IMAP),
+		SMTPAuth:  cfg.SMTPAuth,
 	}, log)
 	if err != nil {
 		return errors.Join(fmt.Errorf("prepare web UI: %w", err), httpListener.Close(), smtpListener.Close(), imapListener.Close())
 	}
 	imapServer := imapd.New(context.WithoutCancel(ctx), svc, log, imapd.Options{
 		MaxMessageSize: cfg.MaxMessageSize,
-		InsecureAuth:   cfg.AllowInsecureAuth || config.IsLoopback(cfg.IMAPAddr),
+		InsecureAuth:   insecureAuth(cfg, cfg.IMAPAddr),
 		TLS:            tlsConfig,
 	})
 	smtpServer := smtpd.New(context.WithoutCancel(ctx), svc, log, smtpd.Options{
 		Domain:         cfg.Domain,
 		MaxMessageSize: cfg.MaxMessageSize,
 		RequireAuth:    cfg.SMTPAuth,
-		InsecureAuth:   cfg.AllowInsecureAuth || config.IsLoopback(cfg.SMTPAddr),
+		InsecureAuth:   insecureAuth(cfg, cfg.SMTPAddr),
 		TLS:            tlsConfig,
 	})
 	httpServer := &http.Server{
@@ -163,4 +166,17 @@ func listen(log *slog.Logger, name, setting, addr string) (net.Listener, error) 
 func isAddrInUse(err error) bool {
 	const windowsAddrInUse = syscall.Errno(10048) // WSAEADDRINUSE
 	return errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, windowsAddrInUse)
+}
+
+// insecureAuth reports whether a listener accepts passwords without TLS.
+func insecureAuth(cfg *config.Config, addr string) bool {
+	return cfg.AllowInsecureAuth || config.IsLoopback(addr)
+}
+
+func endpoint(cfg *config.Config, publicPort int, addr string) web.Endpoint {
+	_, listenPort, _ := net.SplitHostPort(addr)
+	return web.Endpoint{
+		Host: cfg.PublicHost, Port: publicPort, ListenPort: listenPort,
+		TLS: cfg.TLSCert != "", InsecureAuth: insecureAuth(cfg, addr),
+	}
 }

@@ -1,5 +1,5 @@
 {{define "content"}}{{with .Data}}{{$d := .}}
-<p class="links"><a href="/">All mailboxes</a>{{if .Mailbox.Address}} <a href="/mailboxes/{{.Mailbox.ID}}/settings">Settings</a>{{end}}</p>
+<p class="links"><a href="/">All mailboxes</a>{{if .Mailbox.Address}} <a href="/mailboxes/{{.Mailbox.ID}}/connection">Connection settings</a> <a href="/mailboxes/{{.Mailbox.ID}}/settings">Settings</a>{{end}}</p>
 <div class="mail" id="live" data-events="/mailboxes/{{.Mailbox.ID}}/events">
 <nav class="folders" aria-label="Folders"><ul>{{range .Folders}}
   <li><a href="{{$d.FolderURL .Name}}"{{if eq .Name $d.Folder}} aria-current="page"{{end}}>{{.Name}}{{if .Unread}} <span class="count" aria-label="{{.Unread}} unread">{{.Unread}}</span>{{end}}</a></li>{{end}}

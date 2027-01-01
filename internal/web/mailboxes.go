@@ -28,6 +28,9 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, user *store.
 	if err != nil {
 		return err
 	}
+	if len(mailboxes) == 0 && !user.IntroDone && message == "" {
+		return s.renderIntroduction(w, r, user, http.StatusOK, "", "")
+	}
 	data.Mailboxes = mailboxes
 	return s.render(w, status, "home", view{Title: "Mailboxes", User: user, Error: message, Data: data})
 }

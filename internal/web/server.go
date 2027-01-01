@@ -33,6 +33,10 @@ type Info struct {
 	Version   string
 	DataDir   string
 	Listeners []health.Service
+
+	// For the connection settings of the mailboxes.
+	SMTP, IMAP Endpoint
+	SMTPAuth   bool
 }
 
 // Server is the HTTP handler of the web UI.
@@ -84,6 +88,13 @@ func New(svc *service.Service, info Info, log *slog.Logger) (*Server, error) {
 	mux.Handle("POST /mailboxes/{id}/delete", s.signedIn(s.deleteMailbox))
 	mux.Handle("POST /mailboxes/{id}/app-passwords", s.signedIn(s.createAppPassword))
 	mux.Handle("POST /mailboxes/{id}/app-passwords/{password}/revoke", s.signedIn(s.revokeAppPassword))
+	mux.Handle("GET /introduction", s.signedIn(s.showIntroduction))
+	mux.Handle("POST /introduction", s.signedIn(s.introductionMailbox))
+	mux.Handle("GET /introduction/{id}", s.signedIn(s.introductionPassword))
+	mux.Handle("POST /introduction/{id}", s.signedIn(s.introductionPassword))
+	mux.Handle("POST /introduction/skip", s.signedIn(s.skipIntroduction))
+	mux.Handle("GET /mailboxes/{id}/connection", s.signedIn(s.showConnection))
+	mux.Handle("POST /mailboxes/{id}/test-email", s.signedIn(s.sendTestEmail))
 	mux.Handle("GET /admin", s.admin(s.showStatus))
 	mux.Handle("GET /admin/users", s.admin(s.showUsers))
 	mux.Handle("POST /admin/users", s.admin(s.createUser))
@@ -114,7 +125,7 @@ func parsePages() (map[string]*template.Template, error) {
 	}
 	pages := map[string]*template.Template{}
 	for _, name := range names {
-		page, err := template.New("").Funcs(template.FuncMap{"size": formatSize}).ParseFS(assets, "templates/layout.html", name)
+		page, err := template.New("").Funcs(template.FuncMap{"size": formatSize}).ParseFS(assets, "templates/*.html", name)
 		if err != nil {
 			return nil, err
 		}

@@ -1,0 +1,9 @@
+{{define "content"}}{{$url := printf "/mailboxes/%d" .Data.Mailbox.ID}}
+<p class="links"><a href="{{$url}}">{{.Data.Mailbox.Address}}</a> <a href="{{$url}}/settings">App passwords and settings</a></p>
+{{template "connection" .Data}}
+<h2>Test email</h2>
+<form method="post" action="{{$url}}/test-email" class="stack">
+  <p class="muted">mailgo puts an email into this mailbox, without using your application.</p>
+  <button>Send a test email</button>
+</form>
+{{end}}

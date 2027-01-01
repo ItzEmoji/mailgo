@@ -215,3 +215,9 @@ func translate(err error) error {
 	}
 	return err
 }
+
+// SetIntroDone records that the user finished or skipped the introduction.
+func (s *Store) SetIntroDone(ctx context.Context, id int64) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE users SET intro_done = 1 WHERE id = ?`, id)
+	return requireRow(res, err)
+}

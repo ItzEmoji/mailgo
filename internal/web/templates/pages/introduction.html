@@ -1,0 +1,27 @@
+{{define "content"}}{{with .Data}}
+{{if not .Connection}}
+<p>A mailbox is an email address with its own message store. Your application sends email to mailgo, and every email to this address lands in the mailbox instead of reaching a real person. You read it here or in a mail client.</p>
+<h2>Step 1 of 3: Create a mailbox</h2>
+<form method="post" action="/introduction" class="stack">
+  <label>Address <input name="address" value="{{.Address}}" required autofocus maxlength="254" autocapitalize="none" spellcheck="false" aria-describedby="address-hint"></label>
+  <p id="address-hint" class="hint">For example "orders". The default domain is added when you leave it out.</p>
+  <button>Create mailbox</button>
+</form>
+{{if .Mailboxes}}<h2>Or continue with a mailbox you have</h2>
+<ul>{{range .Mailboxes}}<li><a href="/introduction/{{.ID}}">{{.Address}}</a></li>{{end}}</ul>{{end}}
+{{else if not .NewPassword}}{{$id := .Connection.Mailbox.ID}}
+<h2>Step 2 of 3: Generate an app password</h2>
+<p>Your application signs in with the mailbox address and an app password. Your account password is only for this web page and does not work there.</p>
+<form method="post" action="/introduction/{{$id}}"><button autofocus>Generate app password</button></form>
+{{else}}{{$id := .Connection.Mailbox.ID}}
+<h2>Step 3 of 3: Connect your application</h2>
+{{template "new-password" .NewPassword}}
+{{template "connection" .Connection}}
+<h2>Try it</h2>
+<form method="post" action="/mailboxes/{{$id}}/test-email" class="stack">
+  <p>Put a test email into the mailbox to see how it looks. You find these settings again under "Connection settings" in the mailbox.</p>
+  <button>Send a test email</button>
+</form>
+{{end}}
+<form method="post" action="/introduction/skip" class="skip-introduction"><button class="link">{{if .NewPassword}}Finish without a test email{{else}}Skip the introduction{{end}}</button></form>
+{{end}}{{end}}
