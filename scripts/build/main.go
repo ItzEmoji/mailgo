@@ -4,6 +4,7 @@
 //	go run ./scripts/build          build for this machine into out/
 //	go run ./scripts/build all      build all release targets into out/
 //	go run ./scripts/build linux/arm64
+//	go run ./scripts/build dist     build and pack the release archives into out/dist/
 package main
 
 import (
@@ -46,6 +47,8 @@ func run(args []string) error {
 		return compile(host, filepath.Join(outDir, "mailgo"+host.exe()))
 	case len(args) == 1 && args[0] == "all":
 		return compileAll()
+	case len(args) == 1 && args[0] == "dist":
+		return dist()
 	}
 	if len(args) == 1 {
 		for _, t := range releaseTargets {
@@ -54,7 +57,7 @@ func run(args []string) error {
 			}
 		}
 	}
-	return fmt.Errorf("unknown arguments %q, expected nothing, \"all\" or a target such as linux/arm64", args)
+	return fmt.Errorf("unknown arguments %q, expected nothing, \"all\", \"dist\" or a target such as linux/arm64", args)
 }
 
 func (t target) exe() string {

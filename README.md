@@ -44,6 +44,12 @@ To use Compose instead, download [compose.yaml](compose.yaml) and run `docker co
 
 Press Ctrl+C to stop mailgo.
 
+To check a download, compare it with the file `SHA256SUMS` of the release, or verify where it was built:
+
+```bash
+gh attestation verify <archive> --repo ItzEmoji/mailgo
+```
+
 ## Connect your application
 
 | | SMTP (send) | IMAP (read) |
@@ -218,6 +224,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and commit rules.
 | `modernc.org/sqlite` | SQLite without C code, so that cross-compilation needs no C toolchain |
 | `golang.org/x/crypto` | Argon2id, which the standard library does not have |
 | `BurntSushi/toml` | A config file format with comments, which the standard library does not have |
+| `klauspost/compress` | Zstandard for the release archives, which the standard library does not have, not part of mailgo |
 | `golang.org/x/sys` | Stops the program cleanly in the smoke test on Windows, not part of mailgo |
 
 ## License
