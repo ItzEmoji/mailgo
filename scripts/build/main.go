@@ -3,6 +3,7 @@
 //
 //	go run ./scripts/build          build for this machine into out/
 //	go run ./scripts/build all      build all release targets into out/
+//	go run ./scripts/build linux/arm64
 package main
 
 import (
@@ -45,9 +46,15 @@ func run(args []string) error {
 		return compile(host, filepath.Join(outDir, "mailgo"+host.exe()))
 	case len(args) == 1 && args[0] == "all":
 		return compileAll()
-	default:
-		return fmt.Errorf("unknown arguments %q, expected none or \"all\"", args)
 	}
+	if len(args) == 1 {
+		for _, t := range releaseTargets {
+			if args[0] == t.goos+"/"+t.goarch {
+				return compile(t, t.output())
+			}
+		}
+	}
+	return fmt.Errorf("unknown arguments %q, expected nothing, \"all\" or a target such as linux/arm64", args)
 }
 
 func (t target) exe() string {
@@ -57,13 +64,16 @@ func (t target) exe() string {
 	return ""
 }
 
+func (t target) output() string {
+	return filepath.Join(outDir, fmt.Sprintf("mailgo_%s_%s%s", t.goos, t.goarch, t.exe()))
+}
+
 func compileAll() error {
 	errs := make([]error, len(releaseTargets))
 	var wg sync.WaitGroup
 	for i, t := range releaseTargets {
 		wg.Go(func() {
-			name := fmt.Sprintf("mailgo_%s_%s%s", t.goos, t.goarch, t.exe())
-			errs[i] = compile(t, filepath.Join(outDir, name))
+			errs[i] = compile(t, t.output())
 		})
 	}
 	wg.Wait()
