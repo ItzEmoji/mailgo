@@ -30,7 +30,7 @@ func newServer(t *testing.T) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	s, err := New(service.New(st), slog.New(slog.DiscardHandler))
+	s, err := New(service.New(st, "test.local"), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

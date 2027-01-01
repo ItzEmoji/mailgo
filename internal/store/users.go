@@ -105,20 +105,8 @@ func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
 }
 
 // Users returns all users, sorted by name.
-func (s *Store) Users(ctx context.Context) (users []*User, err error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+userColumns+` FROM users ORDER BY name`)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	for rows.Next() {
-		u, err := scanUser(rows)
-		if err != nil {
-			return nil, err
-		}
-		users = append(users, u)
-	}
-	return users, rows.Err()
+func (s *Store) Users(ctx context.Context) ([]*User, error) {
+	return queryAll(ctx, s.db, scanUser, `SELECT `+userColumns+` FROM users ORDER BY name`)
 }
 
 // UpdateUser changes name, role and disabled state. Disabling a user also ends
