@@ -1,0 +1,27 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}} · mailgo</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/">mailgo</a>
+  {{with .User}}<nav aria-label="Account">
+    <a href="/account">{{.Name}}</a>
+    <form method="post" action="/sign-out"><button class="link">Sign out</button></form>
+  </nav>{{end}}
+</header>
+<main id="main"{{if not .User}} class="narrow"{{end}}>
+  <h1>{{.Title}}</h1>
+  {{with .Error}}<p class="message error" role="alert">{{.}}</p>{{end}}
+  {{with .Notice}}<p class="message notice" role="status">{{.}}</p>{{end}}
+  {{template "content" .}}
+</main>
+</body>
+</html>{{end}}

@@ -1,0 +1,7 @@
+{{define "content"}}<h2>Change password</h2>
+<form method="post" action="/account/password" class="stack">
+  <label>Current password <input name="current" type="password" autocomplete="current-password" required></label>
+  <label>New password <input name="new" type="password" autocomplete="new-password" required minlength="8"></label>
+  <label>Repeat new password <input name="confirm" type="password" autocomplete="new-password" required minlength="8"></label>
+  <button>Change password</button>
+</form>{{end}}

@@ -1,0 +1,8 @@
+{{define "content"}}<p>mailgo has no admin yet. This account manages users and mailboxes.</p>
+<form method="post" action="/setup" class="stack">
+  <label>User name <input name="name" value="{{.Data}}" autocomplete="username" required maxlength="64" autofocus></label>
+  <label>Password <input name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="hint"></label>
+  <p id="hint" class="hint">At least 8 characters. It works only for this web UI, not for SMTP or IMAP.</p>
+  <label>Repeat password <input name="confirm" type="password" autocomplete="new-password" required minlength="8"></label>
+  <button>Create admin account</button>
+</form>{{end}}
