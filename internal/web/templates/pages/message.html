@@ -1,0 +1,29 @@
+{{define "content"}}{{with .Data}}{{$url := printf "/mailboxes/%d/messages/%d" .Mailbox.ID .Info.ID}}{{$tab := .Tab}}
+<div class="actions">
+  <a href="{{.BackURL}}">Back to {{.Info.Folder}}</a>
+  <a href="{{$url}}/eml">Download .eml</a>
+  <form method="post" action="{{$url}}/seen"><input type="hidden" name="seen" value="0"><button class="link">Mark as unread</button></form>
+  <form method="post" action="{{$url}}/delete"><button class="link danger">Delete</button></form>
+</div>
+<dl class="fields">
+  <dt>From</dt><dd>{{or .Message.From "(none)"}}</dd>
+  <dt>To</dt><dd>{{or .Message.To "(none)"}}</dd>
+  {{with .Message.Cc}}<dt>Cc</dt><dd>{{.}}</dd>{{end}}
+  {{if not .Message.Date.IsZero}}<dt>Date</dt><dd>{{.Message.Date.Format "2006-01-02 15:04:05 -07:00"}}</dd>{{end}}
+  <dt>Envelope</dt><dd>from {{or .Info.EnvelopeFrom "<>"}} to {{range $i, $to := .Info.EnvelopeTo}}{{if $i}}, {{end}}{{$to}}{{else}}(unknown){{end}}</dd>
+</dl>
+{{with .Message.Attachments}}<h2>Attachments</h2><ul class="attachments">{{range $i, $a := .}}
+  <li><a href="{{$url}}/attachments/{{$i}}" download>{{$a.Filename}}</a> <span class="muted">{{$a.Type}}, {{len $a.Data}} bytes</span></li>{{end}}</ul>{{end}}
+<nav class="tabs" aria-label="View">
+  <a href="{{$url}}?view=html"{{if eq $tab "html"}} aria-current="page"{{end}}>HTML</a>
+  <a href="{{$url}}?view=text"{{if eq $tab "text"}} aria-current="page"{{end}}>Text</a>
+  <a href="{{$url}}?view=headers"{{if eq $tab "headers"}} aria-current="page"{{end}}>Headers</a>
+  <a href="{{$url}}?view=raw"{{if eq $tab "raw"}} aria-current="page"{{end}}>Raw</a>
+</nav>
+{{if eq $tab "html"}}{{if .Message.HTML}}
+  <p class="muted">{{if .Remote}}Remote content is loaded for this view.{{else}}Remote content is blocked. <a href="{{$url}}?view=html&amp;remote=1">Load it for this message</a>{{end}}</p>
+  <iframe class="html" title="HTML content of the message" sandbox="allow-popups allow-popups-to-escape-sandbox" src="{{$url}}/html{{if .Remote}}?remote=1{{end}}"></iframe>
+  {{else}}<p class="muted">This message has no HTML part.</p>{{end}}
+{{else if eq $tab "text"}}{{if .Message.Text}}<pre>{{.Message.Text}}</pre>{{else}}<p class="muted">This message has no plain text part. Open Raw to see everything that was received.</p>{{end}}
+{{else}}<pre>{{.Source}}</pre>{{end}}
+{{end}}{{end}}

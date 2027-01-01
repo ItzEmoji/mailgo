@@ -2,7 +2,7 @@
 {{if .Mailboxes}}<div class="scroll"><table>
   <thead><tr><th>Address</th><th>Name</th><th class="num">Unread</th><th class="num">Messages</th><th><span class="sr">Actions</span></th></tr></thead>
   <tbody>{{range .Mailboxes}}<tr>
-    <td>{{.Address}}</td><td>{{.DisplayName}}</td><td class="num">{{.Unread}}</td><td class="num">{{.Messages}}</td>
+    <td><a href="/mailboxes/{{.ID}}">{{.Address}}</a></td><td>{{.DisplayName}}</td><td class="num">{{.Unread}}</td><td class="num">{{.Messages}}</td>
     <td><a href="/mailboxes/{{.ID}}/settings" aria-label="Settings for {{.Address}}">Settings</a></td>
   </tr>{{end}}</tbody>
 </table></div>
