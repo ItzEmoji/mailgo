@@ -10,6 +10,7 @@ import (
 // These values are replaced at build time.
 var (
 	Version = "dev"
+	Build   = "unknown" // the number of commits
 	Commit  = "unknown"
 	Date    = "unknown"
 )
@@ -23,5 +24,5 @@ func init() {
 
 // String returns the build information in one line.
 func String() string {
-	return fmt.Sprintf("mailgo %s (commit %s, built %s)", Version, Commit, Date)
+	return fmt.Sprintf("mailgo %s (build %s, commit %s, built %s)", Version, Build, Commit, Date)
 }

@@ -32,7 +32,7 @@ func dist() error {
 	if err := os.MkdirAll(distDir, 0o755); err != nil {
 		return err
 	}
-	version := strings.TrimPrefix(envOr("MAILGO_BUILD_VERSION", "dev"), "v")
+	version := buildVersion()
 	var sums strings.Builder
 	for _, t := range releaseTargets {
 		name := fmt.Sprintf("mailgo_%s_%s_%s", version, t.goos, t.goarch)

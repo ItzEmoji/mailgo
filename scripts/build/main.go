@@ -84,11 +84,12 @@ func compileAll() error {
 }
 
 func compile(t target, output string) error {
-	ldflags := fmt.Sprintf("-s -w -X %[1]s.Version=%[2]s -X %[1]s.Commit=%[3]s -X %[1]s.Date=%[4]s",
+	ldflags := fmt.Sprintf("-s -w -X %[1]s.Version=%[2]s -X %[1]s.Commit=%[3]s -X %[1]s.Date=%[4]s -X %[1]s.Build=%[5]s",
 		versionPkg,
-		envOr("MAILGO_BUILD_VERSION", "dev"),
+		buildVersion(),
 		envOr("MAILGO_BUILD_COMMIT", gitOutput("unknown", "rev-parse", "--short", "HEAD")),
 		envOr("MAILGO_BUILD_DATE", time.Now().UTC().Format(time.RFC3339)),
+		envOr("MAILGO_BUILD_NUMBER", buildNumber()),
 	)
 	cmd := exec.Command("go", "build", "-trimpath", "-ldflags", ldflags, "-o", output, "./cmd/mailgo")
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS="+t.goos, "GOARCH="+t.goarch)
@@ -98,6 +99,21 @@ func compile(t target, output string) error {
 	}
 	fmt.Println("built", output)
 	return nil
+}
+
+// buildVersion is the version without "v". Between two releases it comes from the
+// last tag, for example 1.2.0-5-gabc1234.
+func buildVersion() string {
+	return strings.TrimPrefix(envOr("MAILGO_BUILD_VERSION", gitOutput("dev", "describe", "--tags", "--dirty")), "v")
+}
+
+// buildNumber counts the commits, so it grows with every change and is the same
+// on every computer. A shallow clone does not know all commits.
+func buildNumber() string {
+	if gitOutput("true", "rev-parse", "--is-shallow-repository") == "true" {
+		return "unknown"
+	}
+	return gitOutput("unknown", "rev-list", "--count", "HEAD")
 }
 
 func envOr(name, fallback string) string {

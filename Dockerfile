@@ -8,6 +8,7 @@ ARG TARGETOS TARGETARCH
 ARG MAILGO_BUILD_VERSION=dev
 ARG MAILGO_BUILD_COMMIT=unknown
 ARG MAILGO_BUILD_DATE
+ARG MAILGO_BUILD_NUMBER=unknown
 RUN go run ./scripts/build "$TARGETOS/$TARGETARCH" \
  && mv "out/mailgo_${TARGETOS}_${TARGETARCH}" /mailgo \
  && mkdir /data
