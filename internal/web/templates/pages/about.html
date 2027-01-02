@@ -1,0 +1,12 @@
+{{define "content"}}{{with .Data}}
+<p>A mail server for testing email on your own computer. It never delivers email to another server.</p>
+<dl class="fields">
+  <dt>Created by</dt><dd>Cyril Dettling</dd>
+  <dt>Version</dt><dd>{{.Version}}</dd>
+  <dt>Build number</dt><dd>{{.Build}}</dd>
+  <dt>Commit</dt><dd><code>{{.Commit}}</code></dd>
+  <dt>Built</dt><dd>{{.Date}}</dd>
+  <dt>License</dt><dd>GPL-3.0</dd>
+  <dt>Source code</dt><dd><a href="https://github.com/ItzEmoji/mailgo" rel="noreferrer">github.com/ItzEmoji/mailgo</a></dd>
+</dl>
+{{end}}{{end}}
