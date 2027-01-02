@@ -1,0 +1,17 @@
+{{define "content"}}{{template "admin-nav" "mailboxes"}}{{with .Data}}
+{{if .Mailboxes}}<div class="scroll"><table>
+  <thead><tr><th>Address</th><th>Owner</th><th class="num">Messages</th><th class="num">Size</th><th><span class="sr">Actions</span></th></tr></thead>
+  <tbody>{{range .Mailboxes}}<tr><td>{{.Address}}</td><td><a href="/admin/users/{{.OwnerID}}">{{.OwnerName}}</a></td>
+    <td class="num">{{.Messages}}</td><td class="num">{{size .Size}}</td>
+    <td><details><summary aria-label="Delete {{.Address}}">Delete</summary>
+      <p>Deletes the mailbox, its messages and its app passwords. You cannot undo it.</p>
+      <form method="post" action="/admin/mailboxes/{{.ID}}/delete"><button class="danger">Delete {{.Address}}</button></form>
+    </details></td></tr>{{end}}</tbody>
+</table></div>{{else}}<p class="muted">No user has a mailbox yet.</p>{{end}}
+<h2>New mailbox</h2>
+<form method="post" action="/admin/mailboxes" class="stack">
+  <label>Address <input name="address" value="{{.Address}}" required maxlength="254" autocapitalize="none" spellcheck="false"></label>
+  <label>Owner <select name="owner">{{range .Users}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+  <button>Create mailbox</button>
+</form>
+{{end}}{{end}}

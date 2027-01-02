@@ -16,6 +16,7 @@ import (
 
 	"github.com/itzemoji/mailgo/internal/app"
 	"github.com/itzemoji/mailgo/internal/config"
+	"github.com/itzemoji/mailgo/internal/health"
 	"github.com/itzemoji/mailgo/internal/service"
 	"github.com/itzemoji/mailgo/internal/store"
 	"github.com/itzemoji/mailgo/internal/version"
@@ -29,6 +30,7 @@ Usage:
 Commands:
   serve                          start the mail server and the web UI
   reset-admin-password <name>    set a new random password for an admin
+  healthcheck                    check that all listeners of a running mailgo answer
   version                        print version, commit and build date
 
 Run "mailgo serve --help" to list all settings.
@@ -53,6 +55,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		err = serve(ctx, rest, getenv, stderr)
 	case "reset-admin-password":
 		err = resetAdminPassword(ctx, rest, getenv, stdout, stderr)
+	case "healthcheck":
+		err = healthcheck(ctx, rest, getenv, stderr)
 	case "version":
 		fmt.Fprintln(stdout, version.String())
 	case "help", "-h", "--help":
@@ -78,6 +82,15 @@ func serve(ctx context.Context, args []string, getenv func(string) string, stder
 	}
 	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	return app.Run(ctx, cfg, log, nil)
+}
+
+// healthcheck uses the same settings as serve to find the listeners.
+func healthcheck(ctx context.Context, args []string, getenv func(string) string, stderr io.Writer) error {
+	cfg, err := config.Load("healthcheck", args, getenv, stderr)
+	if err != nil {
+		return err
+	}
+	return errors.Join(health.Check(ctx, health.Services(cfg.SMTPAddr, cfg.IMAPAddr, cfg.HTTPAddr))...)
 }
 
 // resetAdminPassword prints a generated password, so that the command needs no
