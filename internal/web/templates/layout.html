@@ -15,6 +15,7 @@
   <a class="brand" href="/">mailgo</a>
   {{with .User}}<nav aria-label="Account">
     {{if eq .Role "admin"}}<a href="/admin">Admin</a>{{end}}
+    <a href="/about">About</a>
     <a href="/account">{{.Name}}</a>
     <form method="post" action="/sign-out"><button class="link">Sign out</button></form>
   </nav>{{end}}

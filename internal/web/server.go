@@ -88,6 +88,7 @@ func New(svc *service.Service, info Info, log *slog.Logger) (*Server, error) {
 	mux.Handle("POST /mailboxes/{id}/delete", s.signedIn(s.deleteMailbox))
 	mux.Handle("POST /mailboxes/{id}/app-passwords", s.signedIn(s.createAppPassword))
 	mux.Handle("POST /mailboxes/{id}/app-passwords/{password}/revoke", s.signedIn(s.revokeAppPassword))
+	mux.Handle("GET /about", s.signedIn(s.showAbout))
 	mux.Handle("GET /introduction", s.signedIn(s.showIntroduction))
 	mux.Handle("POST /introduction", s.signedIn(s.introductionMailbox))
 	mux.Handle("GET /introduction/{id}", s.signedIn(s.introductionPassword))

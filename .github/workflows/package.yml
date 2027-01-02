@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the build number counts all commits
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -31,7 +32,7 @@ jobs:
       - name: Build and pack all targets
         env:
           MAILGO_BUILD_VERSION: ${{ inputs.version }}
-        run: go run ./scripts/build dist
+        run: make dist-build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archives
@@ -93,6 +94,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
+          fetch-depth: 0 # the build number counts all commits
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the image for both platforms
@@ -102,6 +104,7 @@ jobs:
           docker buildx build . \
             --platform linux/amd64,linux/arm64 \
             --build-arg MAILGO_BUILD_VERSION="$VERSION" \
+            --build-arg MAILGO_BUILD_NUMBER="$(git rev-list --count HEAD)" \
             --build-arg MAILGO_BUILD_COMMIT="$(git rev-parse --short HEAD)" \
             --provenance=false \
             --output type=oci,dest=image.tar

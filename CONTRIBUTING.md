@@ -11,6 +11,7 @@ You need the Go version from [go.mod](go.mod) and Git. All commands work in Bash
 | `go vet ./...` and `golangci-lint run` | Find mistakes, with the golangci-lint version from [ci.yml](.github/workflows/ci.yml) |
 | `go run ./scripts/build` | Build for your machine into `out` |
 | `go run ./scripts/build all` | Build all release targets |
+| `make dist-build` or `go run ./scripts/build dist` | Pack the release archives into `out/dist` |
 | `go run ./scripts/smoke binary <file>` | Test a finished binary over SMTP, IMAP and HTTP |
 | `go run ./scripts/smoke container docker <image>` | Test an image, also with `podman` |
 | `go run ./scripts/commitlint main..HEAD` | Check your commit messages |

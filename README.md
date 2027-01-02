@@ -197,7 +197,7 @@ cd mailgo
 go run ./scripts/build
 ```
 
-The binary is in `out`. `go run ./scripts/build all` builds all four release targets. Build the image with `docker build --tag mailgo:dev .`.
+The binary is in `out`. `go run ./scripts/build all` builds all four release targets, and `make dist-build` (or `go run ./scripts/build dist`) also packs the release archives. The version comes from the last Git tag and the build number is the number of commits. Both are on the **About** page and in `mailgo version`. Build the image with `docker build --tag mailgo:dev .`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for tests and commit rules.
 
