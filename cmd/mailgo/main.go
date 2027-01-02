@@ -97,7 +97,7 @@ func resetAdminPassword(ctx context.Context, args []string, getenv func(string) 
 	}
 	defer func() { err = errors.Join(err, st.Close()) }()
 	password := rand.Text()
-	if err := service.New(st, cfg.Domain).ResetAdminPassword(ctx, name, password); err != nil {
+	if err := service.New(st, cfg.Domain, false).ResetAdminPassword(ctx, name, password); err != nil {
 		return err
 	}
 	fmt.Fprintf(stdout, "New password for %s: %s\n", name, password)

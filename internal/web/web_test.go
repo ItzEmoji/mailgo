@@ -36,7 +36,7 @@ func newServerWithService(t *testing.T) (string, *service.Service) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	svc := service.New(st, "test.local")
+	svc := service.New(st, "test.local", false)
 	s, err := New(svc, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

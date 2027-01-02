@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/itzemoji/mailgo/internal/config"
 	"github.com/itzemoji/mailgo/internal/service"
+	"github.com/itzemoji/mailgo/internal/smtpd"
 	"github.com/itzemoji/mailgo/internal/store"
 	"github.com/itzemoji/mailgo/internal/web"
 )
@@ -21,7 +23,7 @@ import (
 const shutdownTimeout = 5 * time.Second
 
 // Addrs holds the addresses that the listeners really use.
-type Addrs struct{ HTTP string }
+type Addrs struct{ HTTP, SMTP string }
 
 // Run serves until ctx is canceled. It calls ready once all listeners accept
 // connections.
@@ -32,7 +34,15 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 	}
 	defer func() { err = errors.Join(err, st.Close()) }()
 
-	ui, err := web.New(service.New(st, cfg.Domain), log)
+	tlsConfig, err := loadTLS(cfg)
+	if err != nil {
+		return err
+	}
+	if cfg.AllowInsecureAuth {
+		log.Warn("allow_insecure_auth is on: app passwords can cross the network without encryption")
+	}
+	svc := service.New(st, cfg.Domain, cfg.UnknownRecipients == config.Reject)
+	ui, err := web.New(svc, log)
 	if err != nil {
 		return fmt.Errorf("prepare web UI: %w", err)
 	}
@@ -40,6 +50,17 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 	if err != nil {
 		return err
 	}
+	smtpListener, err := listen(log, "SMTP server", "smtp_addr", cfg.SMTPAddr)
+	if err != nil {
+		return errors.Join(err, httpListener.Close())
+	}
+	smtpServer := smtpd.New(context.WithoutCancel(ctx), svc, log, smtpd.Options{
+		Domain:         cfg.Domain,
+		MaxMessageSize: cfg.MaxMessageSize,
+		RequireAuth:    cfg.SMTPAuth,
+		InsecureAuth:   cfg.AllowInsecureAuth || config.IsLoopback(cfg.SMTPAddr),
+		TLS:            tlsConfig,
+	})
 	httpServer := &http.Server{
 		Handler:           ui,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -47,15 +68,21 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 
-	failed := make(chan error, 1)
+	failed := make(chan error, 2)
 	go func() {
 		if err := httpServer.Serve(httpListener); !errors.Is(err, http.ErrServerClosed) {
 			failed <- fmt.Errorf("web UI: %w", err)
 		}
 	}()
-	log.Info("mailgo is ready", "web", "http://"+httpListener.Addr().String(), "data_dir", cfg.DataDir)
+	go func() {
+		if err := smtpServer.Serve(smtpListener); err != nil {
+			failed <- fmt.Errorf("SMTP server: %w", err)
+		}
+	}()
+	addrs := Addrs{HTTP: httpListener.Addr().String(), SMTP: smtpListener.Addr().String()}
+	log.Info("mailgo is ready", "web", "http://"+addrs.HTTP, "smtp", addrs.SMTP, "data_dir", cfg.DataDir)
 	if ready != nil {
-		ready(Addrs{HTTP: httpListener.Addr().String()})
+		ready(addrs)
 	}
 
 	select {
@@ -68,7 +95,25 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 	if stopErr := httpServer.Shutdown(stopCtx); stopErr != nil {
 		err = errors.Join(err, httpServer.Close())
 	}
+	// Give running deliveries a moment to finish. Clients that stay connected
+	// without sending anything are cut off when the process ends.
+	smtpCtx, cancelSMTP := context.WithTimeout(stopCtx, time.Second)
+	defer cancelSMTP()
+	if stopErr := smtpServer.Shutdown(smtpCtx); stopErr != nil {
+		log.Debug("SMTP clients were still connected at shutdown")
+	}
 	return err
+}
+
+func loadTLS(cfg *config.Config) (*tls.Config, error) {
+	if cfg.TLSCert == "" {
+		return nil, nil
+	}
+	cert, err := tls.LoadX509KeyPair(cfg.TLSCert, cfg.TLSKey)
+	if err != nil {
+		return nil, fmt.Errorf("load the TLS certificate (settings tls_cert and tls_key): %w", err)
+	}
+	return &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, nil
 }
 
 // listen opens a port and explains what to change when that fails.
