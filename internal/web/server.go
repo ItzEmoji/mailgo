@@ -34,6 +34,7 @@ type Server struct {
 	pages   map[string]*template.Template
 	signIns *limiter
 	handler http.Handler
+	stopped chan struct{}
 }
 
 // New creates the web UI.
@@ -46,7 +47,7 @@ func New(svc *service.Service, log *slog.Logger) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{service: svc, log: log, pages: pages, signIns: newLimiter()}
+	s := &Server{service: svc, log: log, pages: pages, signIns: newLimiter(), stopped: make(chan struct{})}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
@@ -60,6 +61,15 @@ func New(svc *service.Service, log *slog.Logger) (*Server, error) {
 	mux.Handle("POST /account/password", s.signedIn(s.changePassword))
 	mux.Handle("GET /{$}", s.signedIn(s.home))
 	mux.Handle("POST /mailboxes", s.signedIn(s.createMailbox))
+	mux.Handle("GET /mailboxes/{id}", s.signedIn(s.showMessages))
+	mux.Handle("GET /mailboxes/{id}/events", s.signedIn(s.events))
+	mux.Handle("POST /mailboxes/{id}/empty", s.signedIn(s.emptyFolder))
+	mux.Handle("GET /mailboxes/{id}/messages/{message}", s.signedIn(s.showMessage))
+	mux.Handle("GET /mailboxes/{id}/messages/{message}/html", s.signedIn(s.showHTML))
+	mux.Handle("GET /mailboxes/{id}/messages/{message}/eml", s.signedIn(s.downloadMessage))
+	mux.Handle("GET /mailboxes/{id}/messages/{message}/attachments/{attachment}", s.signedIn(s.downloadAttachment))
+	mux.Handle("POST /mailboxes/{id}/messages/{message}/seen", s.signedIn(s.setSeen))
+	mux.Handle("POST /mailboxes/{id}/messages/{message}/delete", s.signedIn(s.deleteMessage))
 	mux.Handle("GET /mailboxes/{id}/settings", s.signedIn(s.showSettings))
 	mux.Handle("POST /mailboxes/{id}/rename", s.signedIn(s.renameMailbox))
 	mux.Handle("POST /mailboxes/{id}/delete", s.signedIn(s.deleteMailbox))
@@ -71,6 +81,10 @@ func New(svc *service.Service, log *slog.Logger) (*Server, error) {
 	s.handler = secureHeaders(http.NewCrossOriginProtection().Handler(mux))
 	return s, nil
 }
+
+// Stop ends the open event streams, which would otherwise block a shutdown.
+// Call it once.
+func (s *Server) Stop() { close(s.stopped) }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 

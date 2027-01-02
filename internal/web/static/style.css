@@ -51,3 +51,36 @@ legend { font-weight: 550; padding: 0 0 4px; }
 button.danger { background: var(--danger); }
 button.link.danger { background: none; color: var(--danger); }
 summary { cursor: pointer; }
+.links, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 0 0 16px; }
+.mail { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 24px; }
+.mail ul { list-style: none; margin: 0; padding: 0; }
+.folders a { display: flex; justify-content: space-between; gap: 8px; padding: 5px 10px; border-radius: 5px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.folders a:hover, .messages a:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+[aria-current="page"] { font-weight: 650; }
+.folders [aria-current="page"] { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.count { font-variant-numeric: tabular-nums; }
+.search { display: flex; gap: 8px; margin-bottom: 12px; }
+.messages { background: var(--surface); border: 1px solid var(--line); border-radius: 5px; }
+.messages li + li { border-top: 1px solid var(--line); }
+.messages a { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) auto; gap: 12px; padding: 7px 12px; color: inherit; text-decoration: none; }
+.messages .sender, .messages .subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.messages .date { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.messages .unread { font-weight: 650; box-shadow: inset 3px 0 var(--accent); }
+.pages { display: flex; justify-content: center; gap: 16px; margin: 12px 0; }
+.empty-folder { margin-top: 24px; }
+.fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 16px; margin: 0; }
+.fields dt { color: var(--muted); }
+.fields dd { margin: 0; overflow-wrap: anywhere; }
+.attachments { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.tabs { display: flex; gap: 20px; margin: 20px 0 12px; border-bottom: 1px solid var(--line); }
+.tabs a { padding: 6px 2px; text-decoration: none; }
+.tabs [aria-current="page"] { border-bottom: 2px solid var(--accent); margin-bottom: -1px; }
+pre { margin: 0; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+iframe.html { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 5px; background: #fff; color-scheme: light; }
+@media (max-width: 640px) {
+  .mail { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .folders ul { display: flex; flex-wrap: wrap; }
+  .messages a { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+  .messages .subject { grid-row: 2; grid-column: 1 / -1; }
+}
+.clip { width: 15px; height: 15px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }

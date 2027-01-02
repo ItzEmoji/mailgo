@@ -68,6 +68,8 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
 
+	httpServer.RegisterOnShutdown(ui.Stop)
+
 	failed := make(chan error, 2)
 	go func() {
 		if err := httpServer.Serve(httpListener); !errors.Is(err, http.ErrServerClosed) {

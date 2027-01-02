@@ -1,0 +1,32 @@
+{{define "content"}}{{with .Data}}{{$d := .}}
+<p class="links"><a href="/">All mailboxes</a>{{if .Mailbox.Address}} <a href="/mailboxes/{{.Mailbox.ID}}/settings">Settings</a>{{end}}</p>
+<div class="mail" id="live" data-events="/mailboxes/{{.Mailbox.ID}}/events">
+<nav class="folders" aria-label="Folders"><ul>{{range .Folders}}
+  <li><a href="{{$d.FolderURL .Name}}"{{if eq .Name $d.Folder}} aria-current="page"{{end}}>{{.Name}}{{if .Unread}} <span class="count" aria-label="{{.Unread}} unread">{{.Unread}}</span>{{end}}</a></li>{{end}}
+</ul></nav>
+<section aria-label="Messages in {{.Folder}}">
+  <form class="search" role="search" action="/mailboxes/{{.Mailbox.ID}}">
+    <input type="hidden" name="folder" value="{{.Folder}}">
+    <input type="search" id="q" name="q" value="{{.Query}}" aria-label="Search sender, recipient and subject" placeholder="Sender, recipient or subject">
+    <button>Search</button>
+  </form>
+  {{if .Messages}}<ul class="messages">{{range .Messages}}
+    <li><a href="/mailboxes/{{$d.Mailbox.ID}}/messages/{{.ID}}"{{if not .Seen}} class="unread"{{end}}>
+      <span class="sender">{{if not .Seen}}<span class="sr">Unread: </span>{{end}}{{or .Sender .EnvelopeFrom "(no sender)"}}</span>
+      <span class="subject">{{or .Subject "(no subject)"}}</span>
+      <span class="date">{{if .HasAttachments}}<svg class="clip" viewBox="0 0 16 16" role="img" aria-label="Has attachments"><path d="M11 4.5v6.2a3 3 0 0 1-6 0V4a2 2 0 0 1 4 0v6.3a1 1 0 0 1-2 0V5"/></svg> {{end}}<time datetime="{{.ReceivedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{.ReceivedAt.Format "2006-01-02 15:04"}}</time></span>
+    </a></li>{{end}}
+  </ul>
+  {{if gt .Pages 1}}<nav class="pages" aria-label="Pages">
+    {{if gt .Page 1}}<a href="{{.PageURL -1}}">Newer</a>{{end}}
+    <span>Page {{.Page}} of {{.Pages}}</span>
+    {{if lt .Page .Pages}}<a href="{{.PageURL 1}}">Older</a>{{end}}
+  </nav>{{end}}
+  {{else if .Query}}<p>No message in {{.Folder}} matches “{{.Query}}”. <a href="{{.FolderURL .Folder}}">Show all messages</a></p>
+  {{else}}<p class="muted">{{.Folder}} is empty. New messages appear here automatically.</p>{{end}}
+  {{if and .Messages (not .Query)}}<details class="empty-folder"><summary>Empty {{.Folder}}</summary>
+    <p>This deletes all {{.Total}} messages in {{.Folder}}, also for IMAP clients. You cannot undo it.</p>
+    <form method="post" action="/mailboxes/{{.Mailbox.ID}}/empty"><input type="hidden" name="folder" value="{{.Folder}}"><button class="danger">Delete all messages</button></form>
+  </details>{{end}}
+</section></div>
+{{end}}{{end}}
