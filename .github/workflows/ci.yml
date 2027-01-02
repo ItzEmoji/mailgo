@@ -1,10 +1,8 @@
 name: CI
 
+# release.yml calls this workflow for every push to main.
 on:
   pull_request:
-  push:
-    branches:
-      - main
   workflow_call:
 
 permissions:
@@ -99,65 +97,5 @@ jobs:
       - name: Check for known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Build all release targets
-        run: go run ./scripts/build all
-
-  smoke:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            binary: out/mailgo
-          - os: windows-latest
-            binary: out/mailgo.exe
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Build
-        run: go run ./scripts/build
-      - name: Send and read an email with the built binary
-        env:
-          BINARY: ${{ matrix.binary }}
-        shell: bash
-        run: go run ./scripts/smoke binary "$BINARY"
-
-  container:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Build the image for both platforms
-        run: |
-          docker build --platform linux/arm64 --tag mailgo:arm64 .
-          docker build --platform linux/amd64 --tag mailgo:ci .
-      - name: Send and read an email with the hardened container
-        run: go run ./scripts/smoke container docker mailgo:ci
-      - name: Run the Compose files
-        run: |
-          docker tag mailgo:ci ghcr.io/itzemoji/mailgo:latest
-          docker compose up --detach --wait --pull never
-          docker compose down --volumes
-          cd examples/compose-app
-          docker compose up --detach --wait mailgo --pull never
-          docker compose run --rm app
-          docker compose logs mailgo | grep "message received"
-          docker compose down --volumes
+  package:
+    uses: ./.github/workflows/package.yml
