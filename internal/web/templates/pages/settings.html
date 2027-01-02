@@ -1,10 +1,6 @@
 {{define "content"}}{{with .Data}}{{$id := .Mailbox.ID}}
-<p><a href="/">All mailboxes</a></p>
-{{with .NewPassword}}<section class="message notice" role="status">
-  <p><strong>Your new app password</strong></p>
-  <p class="secret"><code id="new-password">{{.}}</code> <button type="button" data-copy="new-password">Copy</button></p>
-  <p>Copy it now. mailgo shows it only once.</p>
-</section>{{end}}
+<p class="links"><a href="/">All mailboxes</a> <a href="/mailboxes/{{$id}}">Messages</a> <a href="/mailboxes/{{$id}}/connection">Connection settings</a></p>
+{{with .NewPassword}}{{template "new-password" .}}{{end}}
 <h2>App passwords</h2>
 <p>Your application or mail client signs in with <code>{{.Mailbox.Address}}</code> and an app password. Your account password does not work there.</p>
 {{if .Passwords}}<div class="scroll"><table>

@@ -6,7 +6,8 @@
     <td><a href="/mailboxes/{{.ID}}/settings" aria-label="Settings for {{.Address}}">Settings</a></td>
   </tr>{{end}}</tbody>
 </table></div>
-{{else}}<p>You have no mailbox yet. A mailbox is an email address that stores the test emails sent to it. Create one below, then generate a password for your application.</p>{{end}}
+{{else}}<p>You have no mailbox yet.</p>{{end}}
+<p><a href="/introduction">Set up a mailbox step by step</a></p>
 <h2>New mailbox</h2>
 <form method="post" action="/mailboxes" class="stack">
   <label>Address <input name="address" value="{{.Address}}" required maxlength="254" autocapitalize="none" spellcheck="false" aria-describedby="address-hint"></label>

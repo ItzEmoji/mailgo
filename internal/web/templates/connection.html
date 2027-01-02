@@ -1,0 +1,93 @@
+{{define "new-password"}}<section class="message notice" role="status">
+  <p><strong>Your new app password</strong></p>
+  <p class="secret"><code id="new-password">{{.}}</code> <button type="button" data-copy="new-password">Copy</button></p>
+  <p>Copy it now. mailgo shows it only once.</p>
+</section>{{end}}
+
+{{define "connection"}}<div class="scroll"><table>
+  <thead><tr><th><span class="sr">Setting</span></th><th>SMTP (send)</th><th>IMAP (read)</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Host</th><td><code>{{.SMTP.Host}}</code></td><td><code>{{.IMAP.Host}}</code></td></tr>
+    <tr><th scope="row">Port</th><td><code>{{.SMTP.Port}}</code></td><td><code>{{.IMAP.Port}}</code></td></tr>
+    <tr><th scope="row">Encryption</th><td>{{.SMTP.Encryption}}</td><td>{{.IMAP.Encryption}}</td></tr>
+    <tr><th scope="row">Login name</th><td><code>{{.Mailbox.Address}}</code></td><td><code>{{.Mailbox.Address}}</code></td></tr>
+    <tr><th scope="row">Password</th><td>App password{{if not .SMTPAuth}} (optional){{end}}</td><td>App password</td></tr>
+  </tbody>
+</table></div>
+{{if .SMTP.TLS}}<p>Your application must trust the TLS certificate of mailgo.</p>{{end}}
+<p>Does your application run in the same container network as mailgo? Then use the service name of mailgo as the host, for example <code>mailgo</code>, with port <code>{{.SMTP.ListenPort}}</code> for SMTP and <code>{{.IMAP.ListenPort}}</code> for IMAP.</p>
+<h2>Examples</h2>
+<p>Replace <code>your-app-password</code> with an app password of this mailbox. In a real project, read it from the environment.</p>
+<details class="example" name="example"><summary>.env file</summary>
+<button type="button" data-copy="example-env">Copy</button>
+<pre><code id="example-env">SMTP_HOST={{.SMTP.Host}}
+SMTP_PORT={{.SMTP.Port}}
+IMAP_HOST={{.IMAP.Host}}
+IMAP_PORT={{.IMAP.Port}}
+MAIL_USERNAME={{.Mailbox.Address}}
+MAIL_PASSWORD=your-app-password
+</code></pre></details>
+<details class="example" name="example"><summary>Go</summary>
+<button type="button" data-copy="example-go">Copy</button>
+<pre><code id="example-go">package main
+
+import (
+	"log"
+	"net/smtp"
+)
+
+func main() {
+	address := "{{.Mailbox.Address}}"
+	auth := smtp.PlainAuth("", address, "your-app-password", "{{.SMTP.Host}}")
+	message := "From: app@example.com\r\n" +
+		"To: " + address + "\r\n" +
+		"Subject: Hello from Go\r\n" +
+		"\r\n" +
+		"It works.\r\n"
+	err := smtp.SendMail("{{.SMTP.Host}}:{{.SMTP.Port}}", auth, "app@example.com", []string{address}, []byte(message))
+	if err != nil {
+		log.Fatal(err)
+	}
+}
+</code></pre>
+{{if not .SMTP.TLS}}<p>Without TLS, <code>net/smtp</code> sends passwords only to <code>localhost</code>. For another host name, use TLS{{if .SMTPAuth}} or turn off <code>smtp_auth</code> in mailgo and pass <code>nil</code> instead of <code>auth</code>{{else}} or pass <code>nil</code> instead of <code>auth</code>{{end}}.</p>{{end}}</details>
+<details class="example" name="example"><summary>Node.js (Nodemailer)</summary>
+<button type="button" data-copy="example-node">Copy</button>
+<pre><code id="example-node">import nodemailer from "nodemailer";
+
+const address = "{{.Mailbox.Address}}";
+const transport = nodemailer.createTransport({
+  host: "{{.SMTP.Host}}",
+  port: {{.SMTP.Port}},
+  secure: false,{{if .SMTP.TLS}} // uses STARTTLS when the server offers it{{end}}
+  auth: { user: address, pass: "your-app-password" },
+});
+
+await transport.sendMail({
+  from: "app@example.com",
+  to: address,
+  subject: "Hello from Node.js",
+  text: "It works.",
+});
+</code></pre></details>
+<details class="example" name="example"><summary>Python</summary>
+<button type="button" data-copy="example-python">Copy</button>
+<pre><code id="example-python">import smtplib
+{{if .SMTP.TLS}}import ssl
+{{end}}from email.message import EmailMessage
+
+address = "{{.Mailbox.Address}}"
+
+message = EmailMessage()
+message["From"] = "app@example.com"
+message["To"] = address
+message["Subject"] = "Hello from Python"
+message.set_content("It works.")
+
+with smtplib.SMTP("{{.SMTP.Host}}", {{.SMTP.Port}}) as smtp:
+{{- if .SMTP.TLS}}
+    smtp.starttls(context=ssl.create_default_context()){{end}}
+    smtp.login(address, "your-app-password")
+    smtp.send_message(message)
+</code></pre></details>
+{{end}}
