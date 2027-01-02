@@ -1,0 +1,33 @@
+# An application that sends email to mailgo over the Compose network.
+#
+#   docker compose up
+#
+# The email appears in the catch-all store: http://localhost:8080, Admin.
+services:
+  mailgo:
+    image: ghcr.io/itzemoji/mailgo:latest
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - mailgo-data:/data
+    environment:
+      # This lets the example work before you have a mailbox. To use a mailbox,
+      # remove this line and set MAIL_USERNAME and MAIL_PASSWORD below.
+      MAILGO_SMTP_AUTH: "false"
+
+  app:
+    image: python:3-alpine
+    command: ["python", "/app/send.py"]
+    volumes:
+      - ./send.py:/app/send.py:ro
+    environment:
+      SMTP_HOST: mailgo # the service name, not localhost
+      SMTP_PORT: "1025"
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    depends_on:
+      mailgo:
+        condition: service_healthy
+
+volumes:
+  mailgo-data:
