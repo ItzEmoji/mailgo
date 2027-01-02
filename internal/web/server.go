@@ -59,6 +59,12 @@ func New(svc *service.Service, log *slog.Logger) (*Server, error) {
 	mux.Handle("GET /account", s.signedIn(s.showAccount))
 	mux.Handle("POST /account/password", s.signedIn(s.changePassword))
 	mux.Handle("GET /{$}", s.signedIn(s.home))
+	mux.Handle("POST /mailboxes", s.signedIn(s.createMailbox))
+	mux.Handle("GET /mailboxes/{id}/settings", s.signedIn(s.showSettings))
+	mux.Handle("POST /mailboxes/{id}/rename", s.signedIn(s.renameMailbox))
+	mux.Handle("POST /mailboxes/{id}/delete", s.signedIn(s.deleteMailbox))
+	mux.Handle("POST /mailboxes/{id}/app-passwords", s.signedIn(s.createAppPassword))
+	mux.Handle("POST /mailboxes/{id}/app-passwords/{password}/revoke", s.signedIn(s.revokeAppPassword))
 	mux.Handle("/", s.signedIn(func(http.ResponseWriter, *http.Request, *store.User) error { return store.ErrNotFound }))
 
 	// CrossOriginProtection rejects state-changing requests from other sites.

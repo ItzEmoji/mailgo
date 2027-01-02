@@ -25,18 +25,25 @@ type browser struct {
 
 func newServer(t *testing.T) string {
 	t.Helper()
+	url, _ := newServerWithService(t)
+	return url
+}
+
+func newServerWithService(t *testing.T) (string, *service.Service) {
+	t.Helper()
 	st, err := store.Open(t.Context(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	s, err := New(service.New(st), slog.New(slog.DiscardHandler))
+	svc := service.New(st, "test.local")
+	s, err := New(svc, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(s)
 	t.Cleanup(server.Close)
-	return server.URL
+	return server.URL, svc
 }
 
 func newBrowser(t *testing.T, base string) *browser {

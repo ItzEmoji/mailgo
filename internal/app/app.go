@@ -32,7 +32,7 @@ func Run(ctx context.Context, cfg *config.Config, log *slog.Logger, ready func(A
 	}
 	defer func() { err = errors.Join(err, st.Close()) }()
 
-	ui, err := web.New(service.New(st), log)
+	ui, err := web.New(service.New(st, cfg.Domain), log)
 	if err != nil {
 		return fmt.Errorf("prepare web UI: %w", err)
 	}

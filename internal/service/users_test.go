@@ -18,7 +18,7 @@ func newService(t *testing.T) *Service {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	return New(st)
+	return New(st, "test.local")
 }
 
 func setupAdmin(t *testing.T, s *Service) *store.User {

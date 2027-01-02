@@ -38,15 +38,16 @@ func (e InputError) Error() string { return string(e) }
 
 // Service applies the rules on top of the store.
 type Service struct {
-	store *store.Store
+	store  *store.Store
+	domain string // added to mailbox addresses that are entered without one
 	// dummyHash is checked for unknown users, so that the response time does
 	// not show which user names exist.
 	dummyHash string
 }
 
-// New creates a service.
-func New(st *store.Store) *Service {
-	return &Service{store: st, dummyHash: hashPassword(rand.Text())}
+// New creates a service. The domain completes mailbox addresses without one.
+func New(st *store.Store, domain string) *Service {
+	return &Service{store: st, domain: domain, dummyHash: hashPassword(rand.Text())}
 }
 
 // SetupNeeded reports whether the initial admin must still be created.

@@ -88,10 +88,6 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request, _ *store.User) 
 	return nil
 }
 
-func (s *Server) home(w http.ResponseWriter, _ *http.Request, user *store.User) error {
-	return s.render(w, http.StatusOK, "home", view{Title: "Mailboxes", User: user})
-}
-
 func (s *Server) showAccount(w http.ResponseWriter, _ *http.Request, user *store.User) error {
 	return s.render(w, http.StatusOK, "account", view{Title: "Account", User: user})
 }
