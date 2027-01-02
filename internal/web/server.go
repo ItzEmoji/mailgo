@@ -1,0 +1,193 @@
+// Package web serves the web UI.
+package web
+
+import (
+	"bytes"
+	"context"
+	"embed"
+	"errors"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+
+	"github.com/itzemoji/mailgo/internal/service"
+	"github.com/itzemoji/mailgo/internal/store"
+)
+
+//go:embed templates static
+var assets embed.FS
+
+const (
+	sessionCookie = "mailgo_session"
+	maxFormBytes  = 64 << 10
+
+	contentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+		"connect-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+)
+
+// Server is the HTTP handler of the web UI.
+type Server struct {
+	service *service.Service
+	log     *slog.Logger
+	pages   map[string]*template.Template
+	signIns *limiter
+	handler http.Handler
+}
+
+// New creates the web UI.
+func New(svc *service.Service, log *slog.Logger) (*Server, error) {
+	pages, err := parsePages()
+	if err != nil {
+		return nil, err
+	}
+	static, err := fs.Sub(assets, "static")
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{service: svc, log: log, pages: pages, signIns: newLimiter()}
+
+	mux := http.NewServeMux()
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.Handle("GET /setup", s.public(s.showSetup))
+	mux.Handle("POST /setup", s.public(s.setup))
+	mux.Handle("GET /sign-in", s.public(s.showSignIn))
+	mux.Handle("POST /sign-in", s.public(s.signIn))
+	mux.Handle("POST /sign-out", s.signedIn(s.signOut))
+	mux.Handle("GET /account", s.signedIn(s.showAccount))
+	mux.Handle("POST /account/password", s.signedIn(s.changePassword))
+	mux.Handle("GET /{$}", s.signedIn(s.home))
+	mux.Handle("/", s.signedIn(func(http.ResponseWriter, *http.Request, *store.User) error { return store.ErrNotFound }))
+
+	// CrossOriginProtection rejects state-changing requests from other sites.
+	s.handler = secureHeaders(http.NewCrossOriginProtection().Handler(mux))
+	return s, nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
+
+func parsePages() (map[string]*template.Template, error) {
+	names, err := fs.Glob(assets, "templates/pages/*.html")
+	if err != nil {
+		return nil, err
+	}
+	pages := map[string]*template.Template{}
+	for _, name := range names {
+		page, err := template.ParseFS(assets, "templates/layout.html", name)
+		if err != nil {
+			return nil, err
+		}
+		pages[name[len("templates/pages/"):len(name)-len(".html")]] = page
+	}
+	return pages, nil
+}
+
+func secureHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// view is the data that every page gets.
+type view struct {
+	Title  string
+	User   *store.User
+	Error  string
+	Notice string
+	Data   any
+}
+
+func (s *Server) render(w http.ResponseWriter, status int, page string, v view) error {
+	var buf bytes.Buffer // a template error must not leave half a page
+	if err := s.pages[page].ExecuteTemplate(&buf, "layout", v); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = buf.WriteTo(w) // the client may be gone
+	return nil
+}
+
+type (
+	publicHandler   func(http.ResponseWriter, *http.Request) error
+	signedInHandler func(http.ResponseWriter, *http.Request, *store.User) error
+)
+
+// public serves pages that need no account.
+func (s *Server) public(h publicHandler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := h(w, r); err != nil {
+			s.fail(w, r, nil, err)
+		}
+	})
+}
+
+// signedIn serves pages that need an account and sends everybody else to the
+// sign-in page, or to the setup page while no admin exists.
+func (s *Server) signedIn(h signedInHandler) http.Handler {
+	return s.public(func(w http.ResponseWriter, r *http.Request) error {
+		user, err := s.currentUser(r)
+		if errors.Is(err, store.ErrNotFound) {
+			http.Redirect(w, r, "/sign-in", http.StatusSeeOther)
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if err := h(w, r, user); err != nil {
+			s.fail(w, r, user, err)
+		}
+		return nil
+	})
+}
+
+func (s *Server) currentUser(r *http.Request) (*store.User, error) {
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return nil, store.ErrNotFound
+	}
+	return s.service.SessionUser(r.Context(), cookie.Value)
+}
+
+func (s *Server) fail(w http.ResponseWriter, r *http.Request, user *store.User, err error) {
+	if errors.Is(err, context.Canceled) {
+		return
+	}
+	status, title, text := http.StatusInternalServerError, "Something went wrong", "mailgo could not finish this request. Try again, and check the mailgo log if it keeps happening."
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		status, title, text = http.StatusNotFound, "Not found", "This page does not exist, or it was deleted."
+	case errors.Is(err, service.ErrForbidden):
+		status, title, text = http.StatusForbidden, "Not allowed", "Your account is not allowed to open this page. Ask an admin for access."
+	default:
+		s.log.Error("web request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+	}
+	if err := s.render(w, status, "error", view{Title: title, User: user, Error: text}); err != nil {
+		s.log.Error("render error page", "error", err)
+		http.Error(w, text, status)
+	}
+}
+
+// inputMessage returns the text for an error that the user can correct.
+func inputMessage(err error) (string, bool) {
+	var inputErr service.InputError
+	if errors.As(err, &inputErr) {
+		return inputErr.Error(), true
+	}
+	return "", false
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}

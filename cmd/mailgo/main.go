@@ -2,40 +2,104 @@
 package main
 
 import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
+	"os/signal"
+	"strings"
+	"syscall"
 
+	"github.com/itzemoji/mailgo/internal/app"
+	"github.com/itzemoji/mailgo/internal/config"
+	"github.com/itzemoji/mailgo/internal/service"
+	"github.com/itzemoji/mailgo/internal/store"
 	"github.com/itzemoji/mailgo/internal/version"
 )
 
 const usage = `mailgo is a mail server for local email testing.
 
 Usage:
-  mailgo <command>
+  mailgo <command> [flags]
 
 Commands:
-  version    print version, commit and build date
+  serve                          start the mail server and the web UI
+  reset-admin-password <name>    set a new random password for an admin
+  version                        print version, commit and build date
+
+Run "mailgo serve --help" to list all settings.
 `
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	// SIGTERM stops containers. Ctrl+C arrives as os.Interrupt on all platforms.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
-	switch args[0] {
+	var err error
+	switch command, rest := args[0], args[1:]; command {
+	case "serve":
+		err = serve(ctx, rest, getenv, stderr)
+	case "reset-admin-password":
+		err = resetAdminPassword(ctx, rest, getenv, stdout, stderr)
 	case "version":
 		fmt.Fprintln(stdout, version.String())
-		return 0
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
-		return 0
 	default:
-		fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
+		fmt.Fprintf(stderr, "unknown command %q\n\n%s", command, usage)
 		return 2
 	}
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "mailgo:", err)
+		return 1
+	}
+	return 0
+}
+
+func serve(ctx context.Context, args []string, getenv func(string) string, stderr io.Writer) error {
+	cfg, err := config.Load("serve", args, getenv, stderr)
+	if err != nil {
+		return err
+	}
+	log := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	return app.Run(ctx, cfg, log, nil)
+}
+
+// resetAdminPassword prints a generated password, so that the command needs no
+// terminal and the password does not end up in the shell history.
+func resetAdminPassword(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) (err error) {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return errors.New("name the admin: mailgo reset-admin-password <name>")
+	}
+	name := args[0]
+	cfg, err := config.Load("reset-admin-password", args[1:], getenv, stderr)
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(ctx, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, st.Close()) }()
+	password := rand.Text()
+	if err := service.New(st).ResetAdminPassword(ctx, name, password); err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "New password for %s: %s\n", name, password)
+	return nil
 }
