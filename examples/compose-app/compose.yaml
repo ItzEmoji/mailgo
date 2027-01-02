@@ -14,6 +14,12 @@ services:
       # This lets the example work before you have a mailbox. To use a mailbox,
       # remove this line and set MAIL_USERNAME and MAIL_PASSWORD below.
       MAILGO_SMTP_AUTH: "false"
+    # The app waits for this check. Podman does not read the one in the image.
+    healthcheck:
+      test: ["CMD", "mailgo", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
 
   app:
     image: python:3-alpine
