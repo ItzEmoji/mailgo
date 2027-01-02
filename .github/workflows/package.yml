@@ -81,7 +81,9 @@ jobs:
             *) tar --zstd -xf "dist/$NAME.tar.zst" -C unpacked ;;
           esac
           ls -l "unpacked/$NAME"
-          "unpacked/$NAME/mailgo" version | tee /dev/stderr | grep -F "mailgo $VERSION "
+          reported="$("unpacked/$NAME/mailgo" version)"
+          echo "$reported"
+          [[ "$reported" == "mailgo $VERSION "* ]]
           test -f "unpacked/$NAME/LICENSE"
           test -f "unpacked/$NAME/README.md"
           test -f "unpacked/$NAME/mailgo.example.toml"
@@ -141,7 +143,9 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           skopeo copy oci-archive:image.tar docker-daemon:ghcr.io/itzemoji/mailgo:latest
-          docker run --rm ghcr.io/itzemoji/mailgo:latest version | tee /dev/stderr | grep -F "mailgo $VERSION "
+          reported="$(docker run --rm ghcr.io/itzemoji/mailgo:latest version)"
+          echo "$reported"
+          [[ "$reported" == "mailgo $VERSION "* ]]
       - name: Send and read an email with the hardened container
         run: go run ./scripts/smoke container docker ghcr.io/itzemoji/mailgo:latest
       - name: Run both Compose files
